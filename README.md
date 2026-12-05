@@ -48,7 +48,7 @@ flowchart TD
 
 1. **Клонируйте репозиторий и создайте виртуальное окружение:**
    ```bash
-   git clone https://github.com<ваш-ник>/docreator-ai.git
+   git clone https://github.com/Dankirose/docreator-ai
    cd docreator-ai
    python -m venv venv
    # Windows:
