@@ -6,12 +6,11 @@ from docx.shared import Pt, Inches
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from schemas import UniversalDocument
 
-
 def build_universal_docx(data: UniversalDocument) -> str:
+    """Генерирует отформатированный Word-документ (.docx) из структуры UniversalDocument."""
     os.makedirs("output", exist_ok=True)
     doc = Document()
 
-    # Настройка базового стиля документа (Times New Roman, 12 пт)
     style = doc.styles["Normal"]
     style.font.name = "Times New Roman"
     style.font.size = Pt(12)
@@ -60,12 +59,12 @@ def build_universal_docx(data: UniversalDocument) -> str:
             p_bullet = doc.add_paragraph(bullet, style="List Bullet")
             p_bullet.paragraph_format.space_after = Pt(3)
 
-        if section.table and section.table.headers:
+        # Отрисовываем таблицу только если есть и заголовки, и заполненные строки
+        if section.table and section.table.headers and section.table.rows:
             cols_count = len(section.table.headers)
             table = doc.add_table(rows=1, cols=cols_count)
             table.style = "Table Grid"
 
-            # Заголовки таблицы
             hdr_cells = table.rows[0].cells
             for idx, header_text in enumerate(section.table.headers):
                 hdr_cells[idx].text = str(header_text)
@@ -73,7 +72,6 @@ def build_universal_docx(data: UniversalDocument) -> str:
                     for r in p.runs:
                         r.bold = True
 
-            # Строки таблицы
             for row_data in section.table.rows:
                 row_cells = table.add_row().cells
                 for idx in range(min(cols_count, len(row_data))):
@@ -94,3 +92,44 @@ def build_universal_docx(data: UniversalDocument) -> str:
     doc.save(filename)
     return filename
 
+def build_universal_md(data: UniversalDocument) -> str:
+    """Генерирует чистый корпоративный Markdown-файл (.md) для GitLab Wiki / Confluence."""
+    os.makedirs("output", exist_ok=True)
+    lines = ["[[_TOC_]]\n"]
+
+    if data.header_right:
+        lines.append(f"> {data.header_right.replace(chr(10), '  ' + chr(10) + '> ')}\n")
+
+    lines.append(f"# {data.title}\n")
+    if data.subtitle:
+        lines.append(f"*{data.subtitle}*\n")
+
+    for section in data.sections:
+        if section.heading:
+            lines.append(f"## {section.heading}\n")
+        for p in section.paragraphs:
+            lines.append(f"{p}\n")
+        for b in section.bullet_points:
+            lines.append(f"* {b}")
+        if section.bullet_points:
+            lines.append("")
+
+        if section.table and section.table.headers and section.table.rows:
+            headers = section.table.headers
+            lines.append("| " + " | ".join(str(h) for h in headers) + " |")
+            lines.append("| " + " | ".join("---" for _ in headers) + " |")
+            for row in section.table.rows:
+                padded = list(row) + [""] * (len(headers) - len(row))
+                lines.append("| " + " | ".join(str(c).replace("\n", " ") for c in padded[:len(headers)]) + " |")
+            lines.append("")
+
+    if data.footer_signatures:
+        lines.append("---\n")
+        for sig in data.footer_signatures:
+            lines.append(f"**{sig}**  ")
+
+    safe_slug = re.sub(r"[^a-zA-Z0-9_-]", "_", data.file_slug or "document")
+    md_path = f"output/{safe_slug}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.md"
+    with open(md_path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines))
+    return md_path

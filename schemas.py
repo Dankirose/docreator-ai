@@ -32,17 +32,30 @@ class DocumentTable(BaseModel):
     headers: List[str] = Field(description="Заголовки столбцов таблицы")
     rows: List[List[str]] = Field(description="Строки таблицы (список списков значений)")
 
+    @field_validator("headers", mode="before")
+    @classmethod
+    def normalize_headers(cls, v: Any) -> List[str]:
+        return [str(h) for h in (v or [])]
+
+    @field_validator("rows", mode="before")
+    @classmethod
+    def normalize_rows(cls, v: Any) -> List[List[str]]:
+        if not v:
+            return []
+        return [["" if cell is None else str(cell) for cell in row] for row in v]
+
 
 class DocumentSection(BaseModel):
     heading: Optional[str] = Field(default=None, description="Заголовок раздела")
-    paragraphs: List[str] = Field(default_factory=list, description="Абзацы текста")
+    paragraphs: List[str] = Field(
+        default_factory=list,
+        description="Отдельные абзацы текста (каждый абзац — отдельный элемент списка, не склеивай весь раздел в одну строку и не вставляй сюда таблицы Markdown)",
+    )
     bullet_points: List[str] = Field(default_factory=list, description="Маркированный список строк")
-    table: Optional[DocumentTable] = Field(default=None, description="Таблица, если она уместна")
-
-    @field_validator("paragraphs", "bullet_points", mode="before")
-    @classmethod
-    def normalize_string_lists(cls, v: Any) -> List[str]:
-        return _flatten_to_strings(v)
+    table: Optional[DocumentTable] = Field(
+        default=None,
+        description="Таблица с заголовками headers и заполненными строками rows (ОБЯЗАТЕЛЬНО используй таблицу для RACI-матрицы, проектирования БД, API и Roadmap задач)",
+    )
 
 
 class UniversalDocument(BaseModel):
